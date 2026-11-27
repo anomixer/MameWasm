@@ -18,6 +18,7 @@ Automated toolset for compiling MAME to WebAssembly with high stability and opti
 │   └── custom_targets/       ← LUA/LST definitions (supracan, ample)
 │
 ├── 🌐 Web & Testing
+│   ├── site/                 ← Landing page deployed to GitHub Pages
 │   ├── test_mamewasm.html    ← Advanced multi-ROM loader
 │   ├── test_emularity.html   ← Emularity test page (Robby Roto)
 │   └── server.py             ← Local test server

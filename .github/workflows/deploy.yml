@@ -7,9 +7,7 @@ on:
       - 'build.ps1'
       - 'build-linux.ps1'
       - 'custom_targets/**'
-      - 'test_*.html'
       - 'server.py'
-      - '.github/workflows/deploy.yml'
   workflow_dispatch:
 
 permissions:
@@ -32,8 +30,19 @@ jobs:
           version: latest
       - name: Install dependencies
         run: |
-          sudo apt-get update
-          sudo apt-get install -y make gcc g++ git ninja-build
+          missing=0
+          for tool in make gcc g++ git ninja; do
+            if ! command -v "$tool" >/dev/null 2>&1; then
+              echo "$tool is missing"
+              missing=1
+            fi
+          done
+          if [ "$missing" -eq 1 ]; then
+            sudo apt-get update
+            sudo apt-get install -y make gcc g++ git ninja-build
+          else
+            echo "All required build tools are already available."
+          fi
 
       - name: Clone MAME source
         run: |
@@ -90,9 +99,11 @@ jobs:
             find mame -name "*.wasm" -type f 2>/dev/null
             exit 1
           fi
-          # Copy ROM for emularity page
+          # Copy ROM for the demo page
           cp roms/robby.zip deploy/roms/robby.zip
-          cp test_emularity.html deploy/index.html
+          # Publish the landing page from site/
+          cp -r site/. deploy/
+          # Keep the multi-ROM loader available as play.html
           cp test_mamewasm.html deploy/play.html
 
       - name: Upload artifact

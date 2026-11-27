@@ -45,6 +45,7 @@ current_build.log
 
 # Output
 *.js
+!site/script.js
 *.wasm
 mame.html
 

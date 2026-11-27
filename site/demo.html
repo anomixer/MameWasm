@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Robby Roto — MAME WASM demo</title>
+  <meta name="theme-color" content="#05080e">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <style>
+    :root {
+      --amber: #ffb347;
+      --gold: #ffd166;
+      --coral: #ff6a4d;
+      --muted: #94a3bd;
+      --dim: #65738c;
+      --mono: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      min-height: 100%;
+      background: #05080e;
+      color: #edf3ff;
+      font-family: "Inter", "Segoe UI", system-ui, sans-serif;
+    }
+
+    body {
+      display: grid;
+      place-items: center;
+      padding: 18px;
+      overflow: hidden;
+    }
+
+    .demo-app {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      width: min(900px, 100%);
+    }
+
+    .frame {
+      width: 100%;
+      padding: 9px;
+      border: 1px solid rgba(151, 178, 226, 0.18);
+      border-radius: 16px;
+      background: linear-gradient(160deg, #1a2537, #0a0f19 65%);
+      box-shadow: 0 28px 80px rgba(0, 0, 0, 0.55);
+    }
+
+    .frame-top {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 1px 3px 8px;
+      color: var(--dim);
+      font-family: var(--mono);
+      font-size: 8px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+    }
+
+    .frame-top .right {
+      margin-left: auto;
+    }
+
+    .live-dot {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: #ff5b4a;
+      box-shadow: 0 0 8px rgba(255, 91, 74, 0.8);
+      animation: blink 1.8s infinite;
+    }
+
+    @keyframes blink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.25; }
+    }
+
+    .stage {
+      position: relative;
+      overflow: hidden;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 8px;
+      background: #000;
+    }
+
+    #canvas {
+      position: absolute;
+      inset: 0;
+      display: block;
+      width: 100% !important;
+      height: 100% !important;
+      background: #000;
+      outline: none;
+      image-rendering: pixelated;
+    }
+
+    .splash {
+      position: absolute;
+      inset: 0;
+      z-index: 3;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 24px;
+      background:
+        radial-gradient(420px 300px at 50% 16%, rgba(255, 179, 71, 0.13), transparent 70%),
+        #05080e;
+      text-align: center;
+      transition: opacity 0.5s ease, visibility 0.5s;
+    }
+
+    .splash.is-hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .splash .eyebrow {
+      color: var(--amber);
+      font-family: var(--mono);
+      font-size: 8px;
+      letter-spacing: 0.24em;
+      text-transform: uppercase;
+    }
+
+    .splash h1 {
+      margin: 7px 0 0;
+      font-family: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+      font-size: clamp(26px, 4.6vw, 40px);
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      line-height: 1.05;
+    }
+
+    .splash .meta {
+      margin-bottom: 20px;
+      color: var(--dim);
+      font-family: var(--mono);
+      font-size: 9px;
+      letter-spacing: 0.1em;
+    }
+
+    .progress {
+      width: min(300px, 78%);
+      height: 4px;
+      overflow: hidden;
+      border-radius: 99px;
+      background: rgba(151, 178, 226, 0.13);
+    }
+
+    .progress-fill {
+      width: 0%;
+      height: 100%;
+      border-radius: inherit;
+      background: linear-gradient(90deg, var(--gold), var(--amber), var(--coral));
+      box-shadow: 0 0 14px rgba(255, 179, 71, 0.55);
+      transition: width 0.35s ease;
+    }
+
+    .status {
+      margin-top: 8px;
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 9px;
+      letter-spacing: 0.06em;
+    }
+
+    .error {
+      display: none;
+      max-width: 40ch;
+      margin-top: 10px;
+      color: #ff8e80;
+      font-family: var(--mono);
+      font-size: 10px;
+      line-height: 1.5;
+    }
+
+    .hint {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 6px 14px;
+      color: var(--dim);
+      font-family: var(--mono);
+      font-size: 8.5px;
+      letter-spacing: 0.06em;
+      text-align: center;
+      transition: opacity 0.4s ease;
+    }
+
+    .hint kbd {
+      display: inline-block;
+      min-width: 17px;
+      padding: 1px 4px;
+      border: 1px solid rgba(151, 178, 226, 0.24);
+      border-bottom-width: 2px;
+      border-radius: 4px;
+      color: #b8c7de;
+      font-family: inherit;
+      font-size: 8px;
+      text-align: center;
+    }
+
+    .hint.is-dim {
+      opacity: 0.35;
+    }
+
+    .back {
+      position: fixed;
+      top: 14px;
+      left: 14px;
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 9px;
+      letter-spacing: 0.08em;
+      text-decoration: none;
+      opacity: 0.6;
+      transition: opacity 0.2s ease, color 0.2s ease;
+    }
+
+    .back:hover {
+      color: #fff;
+      opacity: 1;
+    }
+
+    .embedded .frame-top {
+      display: none;
+    }
+
+    .embedded .back {
+      display: none;
+    }
+
+    @media (max-width: 600px) {
+      body { padding: 10px; }
+      .frame { padding: 7px; border-radius: 13px; }
+      .demo-app { gap: 9px; }
+    }
+  </style>
+</head>
+<body>
+  <a class="back" href="index.html" id="back">← MAME WASM</a>
+
+  <div class="demo-app">
+    <div class="frame">
+      <div class="frame-top">
+        <span class="live-dot"></span>
+        <span>Now running</span>
+        <span class="right">MAME · WebAssembly</span>
+      </div>
+      <div class="stage">
+        <canvas id="canvas" width="640" height="480" tabindex="0" aria-label="Robby Roto game screen"></canvas>
+
+        <div class="splash" id="splash">
+          <span class="eyebrow">MAME WASM · Playable demo</span>
+          <h1>ROBBY ROTO</h1>
+          <span class="meta">BALLY MIDWAY · 1981</span>
+          <div class="progress"><div class="progress-fill" id="progress-fill"></div></div>
+          <div class="status" id="status">Loading the MAME core…</div>
+          <div class="error" id="error"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="hint" id="hint">
+      <span><kbd>5</kbd> insert coin</span>
+      <span><kbd>1</kbd> start</span>
+      <span><kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd> move</span>
+      <span>click the screen to focus</span>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      var canvas = document.getElementById("canvas");
+      var splash = document.getElementById("splash");
+      var statusEl = document.getElementById("status");
+      var errorEl = document.getElementById("error");
+      var progressFill = document.getElementById("progress-fill");
+      var hint = document.getElementById("hint");
+      var runtimeReady = false;
+      var romReady = false;
+      var hidden = false;
+
+      if (window.self !== window.top) {
+        document.body.classList.add("embedded");
+        var back = document.getElementById("back");
+        if (back) back.style.display = "none";
+      }
+
+      function setProgress(value) {
+        progressFill.style.width = Math.max(0, Math.min(100, value)) + "%";
+      }
+
+      function setStatus(text) {
+        if (text) statusEl.textContent = text;
+      }
+
+      function hideSplash() {
+        if (hidden) return;
+        hidden = true;
+        setProgress(100);
+        setTimeout(function () {
+          splash.classList.add("is-hidden");
+          canvas.focus();
+          setTimeout(function () { hint.classList.add("is-dim"); }, 7000);
+        }, 350);
+      }
+
+      function maybeReady() {
+        if (runtimeReady && romReady) {
+          setStatus("Starting Robby Roto…");
+          setTimeout(hideSplash, 900);
+        }
+      }
+
+      function showError(message) {
+        errorEl.style.display = "block";
+        errorEl.textContent = message;
+        setStatus("Unable to start the emulator");
+      }
+
+      var Module = {
+        arguments: ["robby", "-verbose", "-window", "-video", "soft", "-resolution", "640x480"],
+        canvas: canvas,
+        print: function (text) { console.log(text); },
+        printErr: function (text) { console.log(text); },
+        setStatus: function (text) {
+          if (!text) return;
+          setStatus(text);
+          if (text.indexOf("100%") >= 0 || text.toLowerCase().indexOf("running") >= 0) {
+            hideSplash();
+          }
+        },
+        totalDependencies: 0,
+        monitorRunDependencies: function (left) {
+          this.totalDependencies = Math.max(this.totalDependencies, left);
+          var loaded = this.totalDependencies - left;
+          var pct = this.totalDependencies > 0 ? Math.round((loaded / this.totalDependencies) * 88) : 0;
+          setProgress(pct);
+          if (left === 0) {
+            setStatus("Starting Robby Roto…");
+            setProgress(100);
+          }
+        },
+        preRun: [function () {
+          Module.addRunDependency("rom");
+          try { FS.mkdir("/roms"); } catch (e) {}
+          FS.mount(MEMFS, {}, "/roms");
+
+          var xhr = new XMLHttpRequest();
+          xhr.open("GET", "roms/robby.zip", true);
+          xhr.responseType = "arraybuffer";
+          xhr.onprogress = function (event) {
+            if (event.lengthComputable) {
+              var pct = 88 + Math.round((event.loaded / event.total) * 12);
+              setProgress(pct);
+              setStatus("Downloading Robby Roto ROM…");
+            }
+          };
+          xhr.onload = function () {
+            if (xhr.status === 200 || xhr.status === 0) {
+              FS.writeFile("/roms/robby.zip", new Uint8Array(xhr.response));
+              console.log("Mounted robby.zip to /roms/robby.zip");
+              romReady = true;
+              maybeReady();
+            } else {
+              showError("Failed to load roms/robby.zip (HTTP " + xhr.status + ")");
+            }
+            Module.removeRunDependency("rom");
+          };
+          xhr.onerror = function () {
+            showError("Failed to load roms/robby.zip");
+            Module.removeRunDependency("rom");
+          };
+          xhr.send();
+        }],
+        onRuntimeInitialized: function () {
+          runtimeReady = true;
+          maybeReady();
+        }
+      };
+
+      var script = document.createElement("script");
+      script.src = "mametiny.js";
+      script.async = true;
+      script.onerror = function () {
+        showError("Failed to load mametiny.js — make sure this page is hosted with the built core.");
+      };
+
+      // Emscripten's generated loader reads the global Module object.
+      window.Module = Module;
+      document.head.appendChild(script);
+
+      canvas.addEventListener("click", function () { canvas.focus(); });
+    })();
+  </script>
+</body>
+</html>

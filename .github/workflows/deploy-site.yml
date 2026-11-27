@@ -1,0 +1,64 @@
+name: Deploy site to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'site/**'
+      - 'test_mamewasm.html'
+      - '.github/workflows/deploy-site.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch runtime and sample ROM
+        run: |
+          set -euo pipefail
+          mkdir -p deploy/roms
+          base="https://anomixer.github.io/MameWasm"
+          curl -fL --retry 3 --retry-delay 2 -o deploy/mametiny.js "$base/mametiny.js"
+          curl -fL --retry 3 --retry-delay 2 -o deploy/mametiny.wasm "$base/mametiny.wasm"
+          curl -fL --retry 3 --retry-delay 2 -o deploy/roms/robby.zip "https://www.mamedev.org/roms/robby/robby.zip"
+          test -s deploy/mametiny.js
+          test -s deploy/mametiny.wasm
+          test -s deploy/roms/robby.zip
+
+      - name: Assemble site
+        run: |
+          set -euo pipefail
+          cp -r site/. deploy/
+          cp test_mamewasm.html deploy/play.html
+          test -f deploy/index.html
+          test -f deploy/demo.html
+          test -f deploy/script.js
+          test -f deploy/styles.css
+          ls -lh deploy
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: deploy
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

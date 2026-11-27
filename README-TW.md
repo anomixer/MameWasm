@@ -18,6 +18,7 @@
 │   └── custom_targets/       ← LUA/LST 目標定義 (supracan, ample)
 │
 ├── 🌐 網頁與測試 (Web & Testing)
+│   ├── site/                 ← 部署到 GitHub Pages 的首頁
 │   ├── test_mamewasm.html    ← 進階多檔案載入器
 │   ├── test_emularity.html   ← Emularity 測試網頁 (Robby Roto)
 │   └── server.py             ← 本地測試伺服器
